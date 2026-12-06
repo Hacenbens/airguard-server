@@ -70,6 +70,15 @@ class TelemetryOut(TelemetryIn):
 class Created(BaseModel):
     id: int
     ts: str
+    fan_override: str = "auto"
+
+
+class FanCommandIn(BaseModel):
+    mode: Literal["auto", "on", "off"]
+
+
+class FanCommandOut(BaseModel):
+    mode: Literal["auto", "on", "off"]
 
 
 class DeviceOut(BaseModel):
@@ -79,3 +88,13 @@ class DeviceOut(BaseModel):
     last_seen: str
     telemetry_count: int
     detection_count: int
+
+
+class AssistantIn(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1000)
+    lang: Literal["ar", "en"] = "ar"
+
+
+class AssistantOut(BaseModel):
+    reply: str
+    source: Literal["local", "gemini"] = "local"

@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>AirGuard Totem Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #050811; --surface: #0c1322; --card: #111a2e; --card-alt: #16213a;
+      --border: #22304d; --text: #f8fafc; --muted: #94a3b8;
+      --green: #22c55e; --orange: #f59e0b; --red: #ef4444; --blue: #38bdf8; --accent: #0284c7;
+      --radius: 14px;
+      accent-color: var(--blue);
+      scrollbar-color: #334155 var(--surface);
+    }
+    @supports not (scrollbar-color: auto) {
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+      ::-webkit-scrollbar-track { background: var(--surface); }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 80% -10%, #162547 0%, var(--bg) 55%);
+      color: var(--text); min-height: 100vh; padding: 18px 22px; line-height: 1.45;
+    }
+    .container { max-width: 1380px; margin: 0 auto; }
+
+    /* Top Header */
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 18px; margin-bottom: 14px;
+      background: rgba(17, 26, 46, 0.88); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #22c55e);
+      display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; color: #fff;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+    }
+    .brand h1 { font-size: 1.18rem; font-weight: 700; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.77rem; color: var(--muted);
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 3px 10px; border-radius: 999px; margin-top: 3px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.paused { background: var(--orange); box-shadow: none; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, button, a.btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 12px; font-size: 0.84rem; text-decoration: none;
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    button, a.btn { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: rgba(239, 68, 68, 0.16); border-color: var(--red); color: var(--red); }
+    button.secondary:hover, a.btn:hover { border-color: var(--blue); }
+
+    /* Accessible Single-Row Scrollable Tabs (MWG tabs guide) */
+    [role="tablist"] {
+      display: flex; overflow-x: auto; gap: 4px; margin-bottom: 16px;
+      padding: 4px 6px; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      max-inline-size: 100%; scroll-snap-type: inline proximity;
+    }
+    [role="tab"] {
+      position: relative; flex: none; scroll-snap-align: start;
+      background: transparent; border: none; color: var(--muted); padding: 9px 16px;
+      border-radius: 8px; font-weight: 600; font-size: 0.86rem; cursor: pointer;
+    }
+    [role="tab"][aria-selected="true"] { color: var(--blue); }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; inset: auto 8px 0;
+      border-block-end: 3px solid var(--blue);
+    }
+    [role="tabpanel"][hidden] { display: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      [role="tabpanel"]:not([hidden]) { animation: fadeIn .16s ease; }
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    /* Hero */
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 16px 22px; margin-bottom: 16px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--card);
+    }
+    .hero.veille { border-color: rgba(34,197,94,.45); border-inline-start: 5px solid var(--green); }
+    .hero.filtration { border-color: rgba(245,158,11,.45); border-inline-start: 5px solid var(--orange); }
+    .hero.alerte {
+      border-color: rgba(239,68,68,.55); border-inline-start: 5px solid var(--red);
+      background: linear-gradient(90deg, rgba(239,68,68,.16), var(--card) 52%);
+    }
+    .state-badge {
+      padding: 5px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .state-badge.veille { background: rgba(34,197,94,.16); color: var(--green); border: 1px solid var(--green); }
+    .state-badge.filtration { background: rgba(245,158,11,.16); color: var(--orange); border: 1px solid var(--orange); }
+    .state-badge.alerte { background: rgba(239,68,68,.2); color: var(--red); border: 1px solid var(--red); }
+    .state-badge.unknown { background: rgba(148,163,184,.15); color: var(--muted); border: 1px solid var(--border); }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; transition: border-color .15s ease;
+    }
+    .card:hover { border-color: #334155; }
+    .card-title {
+      color: var(--muted); font-size: 0.78rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .04em; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .kpi-val { font-size: 1.55rem; font-weight: 700; margin-bottom: 4px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+    .bar-track { height: 6px; background: var(--surface); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; width: 0%; background: var(--blue); transition: width .3s ease, background-color .3s ease; }
+
+    .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+
+    .chart-box {
+      position: relative; width: 100%; height: 230px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px;
+    }
+    .chart-tip {
+      position: absolute; top: 8px; inset-inline-end: 10px; font-size: 0.76rem; color: var(--text);
+      background: rgba(15, 23, 42, 0.94); border: 1px solid var(--border);
+      padding: 4px 9px; border-radius: 6px; pointer-events: none; display: none;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 14px; text-align: center;
+      background: var(--surface); transition: border-color .15s ease; margin-bottom: 10px;
+    }
+    .dropzone.drag { border-color: var(--blue); background: rgba(56, 189, 248, 0.08); }
+    canvas.vision-canvas {
+      width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px;
+      border: 1px solid var(--border); background: #03060f; margin-top: 10px;
+    }
+    video { display: none; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+
+    /* Responsive Sticky Table (MWG responsive-table guide) */
+    .det-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .det-row {
+      display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center;
+      padding: 9px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+    .table-wrap {
+      overflow: auto; max-inline-size: 100%; max-block-size: min(440px, 65vh);
+      container-type: inline-size; margin-top: 10px; border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.84rem; }
+    thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--card); }
+    th, td { text-align: start; padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .tag { padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .tag.yes { background: rgba(239,68,68,.18); color: var(--red); }
+    .tag.no { background: rgba(34,197,94,.15); color: var(--green); }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+
+    /* AI Assistant */
+    .ai-log {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+      margin-bottom: 10px; font-size: 0.86rem; white-space: pre-wrap;
+    }
+    .ai-msg { padding: 9px 12px; border-radius: 10px; max-width: 88%; }
+    .ai-msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .ai-msg.bot { align-self: flex-start; background: var(--card-alt); border: 1px solid var(--border); }
+    .chip { font-size: 0.78rem; padding: 5px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; }
+    .chip:hover { border-color: var(--blue); }
+
+    /* Popover Toast (MWG persistent-toast-notifications guide) */
+    [popover].toast-item {
+      position: fixed; inset: auto 20px 20px auto; margin: 0;
+      background: var(--card-alt); color: var(--text); border: 1px solid var(--blue);
+      padding: 10px 14px; border-radius: 10px; font-size: 0.85rem;
+      box-shadow: 0 10px 24px rgba(0,0,0,.45);
+      display: flex; align-items: center; gap: 10px; max-inline-size: min(360px, 90vw);
+    }
+    [popover].toast-item:not(:popover-open) { display: none; }
+    .toast-close { background: transparent; border: none; color: var(--muted); padding: 2px 6px; font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">AG</div>
+        <div>
+          <h1 id="titleText">AirGuard Totem Dashboard</h1>
+          <div class="live-pill"><span id="liveDot" class="dot"></span><span id="lastSync">Syncing...</span></div>
+        </div>
+      </div>
+      <div class="controls">
+        <select id="deviceSelect" aria-label="Device"></select>
+        <button type="button" class="secondary" id="soundBtn" onclick="toggleSound()">Sound: OFF</button>
+        <button type="button" class="secondary" id="pauseBtn" onclick="togglePause()">Pause</button>
+        <button type="button" class="secondary" id="refreshBtn" onclick="refresh()">Refresh</button>
+        <button type="button" class="secondary" id="csvBtn" onclick="exportCsv()">Export CSV</button>
+        <button type="button" class="secondary" id="langBtn" onclick="toggleLang()">AR</button>
+        <a class="btn" id="docsBtn" href="/docs">API Docs</a>
+      </div>
+    </header>
+
+    <div role="tablist" aria-label="Dashboard sections" id="mainTablist">
+      <button type="button" role="tab" id="tabOverviewBtn" aria-selected="true" tabindex="0" onclick="selectTab(0)">Overview</button>
+      <button type="button" role="tab" id="tabVisionBtn" aria-selected="false" tabindex="-1" onclick="selectTab(1)">Vision &amp; Camera</button>
+      <button type="button" role="tab" id="tabHistoryBtn" aria-selected="false" tabindex="-1" onclick="selectTab(2)">Telemetry &amp; Logs</button>
+      <button type="button" role="tab" id="tabAiBtn" aria-selected="false" tabindex="-1" onclick="selectTab(3)">AI Assistant</button>
+    </div>
+
+    <section id="heroBanner" class="hero">
+      <div>
+        <div class="muted" id="heroLabel">Current Totem State</div>
+        <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
+          <span id="stateBadge" class="state-badge unknown">waiting</span>
+          <span id="modeBadge" class="muted">mode: -</span>
+        </div>
+      </div>
+      <div class="muted" id="heroHint">Waiting for ESP32-CAM / LilyGO telemetry...</div>
+    </section>
+
+    <div role="tabpanel" id="panel-0" aria-labelledby="tabOverviewBtn">
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="card-title"><span id="lblGas">Gas (MQ-2)</span><span id="doTag" class="tag no">DO OK</span></div>
+          <div class="kpi-val" id="gasVal">-</div>
+          <div class="kpi-sub" id="gasSub">Thresholds: 1500 / 2600</div>
+          <div class="bar-track"><div id="gasBar" class="bar-fill"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblFan">Fan Speed</span><span id="fanModeTag" class="tag no">AUTO</span></div>
+          <div class="kpi-val" id="fanVal">-</div>
+          <div class="kpi-sub" id="fanSub">12V HEPA + Carbon</div>
+          <div class="bar-track"><div id="fanBar" class="bar-fill"></div></div>
+          <div class="row" style="margin-top:8px;gap:6px;">
+            <button type="button" class="secondary" id="fanBtnAuto" onclick="setFanMode('auto')" style="padding:4px 9px;font-size:.75rem;">Auto</button>
+            <button type="button" class="secondary" id="fanBtnOn" onclick="setFanMode('on')" style="padding:4px 9px;font-size:.75rem;">ON</button>
+            <button type="button" class="secondary" id="fanBtnOff" onclick="setFanMode('off')" style="padding:4px 9px;font-size:.75rem;">OFF</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblVision">Vision (YOLOv8)</span><span id="msTag" class="muted">- ms</span></div>
+          <div class="kpi-val" id="cigVal">-</div>
+          <div class="kpi-sub" id="confSub">Confidence: -</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblBat">Battery (18650)</span><span id="batV">- V</span></div>
+          <div class="kpi-val" id="batVal">-</div>
+          <div class="bar-track"><div id="batBar" class="bar-fill"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblGps">GPS (A7670E)</span><span class="muted">GNSS</span></div>
+          <div class="kpi-val" id="gpsVal" style="font-size:1.05rem;">No fix</div>
+          <div class="kpi-sub" id="gpsLink">Waiting for satellites</div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div class="card">
+          <div class="card-title"><span id="lblChart">Gas &amp; Fan History (Latest 20)</span><span class="muted" id="chartLegend">Blue: Gas · Green: Fan%</span></div>
+          <div class="chart-box">
+            <div id="chartTip" class="chart-tip"></div>
+            <svg id="telemetryChart" width="100%" height="100%" viewBox="0 0 600 185" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblDetPreview">Recent Detections</span><span class="muted">YOLOv8n</span></div>
+          <div id="detBodyOverview" class="det-list"></div>
+        </div>
+      </section>
+
+      <section class="card" id="overviewAiMount"></section>
+    </div>
+
+    <div role="tabpanel" id="panel-1" aria-labelledby="tabVisionBtn" hidden>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title">
+          <span id="lblEspCam">ESP32-CAM Live AI Feed</span>
+          <span id="espCamBadge" class="badge ok">AI: Waiting...</span>
+        </div>
+        <div id="espCamStatus" class="muted" style="margin-bottom:8px;">Waiting for live frames from ESP32-CAM...</div>
+        <canvas id="espCamCanvas" class="vision-canvas" width="640" height="480" style="max-height:420px;object-fit:contain;"></canvas>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="card-title"><span id="lblTester">Live Vision Tester</span><span class="muted" id="testerSub">Drag &amp; Drop or PC Webcam</span></div>
+          <div id="dropzone" class="dropzone">
+            <div id="dropText" class="muted">Drop a JPEG/PNG image here or choose a file below</div>
+            <div class="row" style="justify-content:center;">
+              <input id="apiKeyInput" type="password" placeholder="X-API-Key" aria-label="X-API-Key" style="min-width:190px;" />
+              <input id="fileInput" type="file" accept="image/jpeg,image/png" aria-label="Image file" />
+            </div>
+            <div class="row" style="justify-content:center;">
+              <button type="button" class="primary" id="detectBtn" onclick="testImage()">Detect Image</button>
+              <button type="button" class="secondary" id="camBtn" onclick="toggleWebcam()">Start Webcam</button>
+            </div>
+          </div>
+          <div id="testStatus" class="muted">Enter X-API-Key and upload an image or start webcam.</div>
+          <video id="webcamVideo" autoplay playsinline></video>
+          <canvas id="previewCanvas" class="vision-canvas" width="560" height="320"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title"><span id="lblDetFull">Detection History</span><span class="muted">Latest 20</span></div>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="lblDetFull">
+            <table>
+              <thead><tr id="detHead"><th>Time</th><th>Cigarette</th><th>Conf</th><th>ms</th></tr></thead>
+              <tbody id="detBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="panel-2" aria-labelledby="tabHistoryBtn" hidden>
+      <div class="card">
+        <div class="card-title"><span id="lblTelFull">Telemetry Logs</span><button type="button" class="secondary" onclick="exportCsv()">CSV</button></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="lblTelFull">
+          <table>
+            <thead><tr id="telHead"><th>Time</th><th>State</th><th>Mode</th><th>Gas</th><th>Fan</th><th>Bat</th><th>GPS</th></tr></thead>
+            <tbody id="telBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="panel-3" aria-labelledby="tabAiBtn" hidden>
+      <section class="card">
+        <div class="card-title"><span id="lblAi">AirGuard AI Assistant</span><span id="aiSource" class="muted">local / gemini</span></div>
+        <div class="row" style="margin-bottom:10px;" id="aiChips"></div>
+        <div id="aiLog" class="ai-log" aria-live="polite">
+          <div class="ai-msg bot" id="aiWelcome">Hello! Ask me about AirGuard status, cigarette detections, battery, GPS, or troubleshooting.</div>
+        </div>
+        <div class="row">
+          <input id="aiInput" type="text" placeholder="Ask AirGuard AI..." aria-label="Ask AirGuard AI" style="flex:1;" onkeydown="if(event.key==='Enter')sendAi()" />
+          <button type="button" class="primary" id="aiSendBtn" onclick="sendAi()">Ask AI</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div role="region" aria-label="Notifications">
+    <div id="toast" class="toast-item" popover="manual" aria-live="polite">
+      <span id="toastText"></span>
+      <button type="button" class="toast-close" popovertarget="toast" popovertargetaction="hide" aria-label="Close">×</button>
+    </div>
+  </div>
+
+  <script>
+    const deviceSelect = document.getElementById('deviceSelect');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    apiKeyInput.value = localStorage.getItem('airguard_api_key') || '';
+    apiKeyInput.addEventListener('change', () => localStorage.setItem('airguard_api_key', apiKeyInput.value.trim()));
+
+    let paused = false, soundOn = false, lastAlertTs = null;
+    let lang = localStorage.getItem('airguard_lang') || 'en';
+    let camStream = null, camTimer = null;
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+
+    function selectTab(idx) {
+      tabs.forEach((t, i) => {
+        const active = i === idx;
+        t.setAttribute('aria-selected', String(active));
+        t.tabIndex = active ? 0 : -1;
+        panels[i].hidden = !active;
+        if (active) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    }
+
+    document.getElementById('mainTablist').addEventListener('keydown', (e) => {
+      const cur = tabs.indexOf(document.activeElement);
+      if (cur < 0) return;
+      let next = cur;
+      if (e.key === 'ArrowRight') next = (cur + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (cur - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      else return;
+      e.preventDefault();
+      tabs[next].focus();
+      selectTab(next);
+    });
+
+    const i18n = {
+      en: {
+        title: 'AirGuard Totem Dashboard', heroLabel: 'Current Totem State',
+        tabs: ['Overview', 'Vision & Camera', 'Telemetry & Logs', 'AI Assistant'],
+        gas: 'Gas (MQ-2)', gasSub: 'Thresholds: 1500 / 2600',
+        fan: 'Fan Speed', fanSub: '12V HEPA + Carbon',
+        vision: 'Vision (YOLOv8)', bat: 'Battery (18650)', gps: 'GPS (A7670E)',
+        chart: 'Gas & Fan History (Latest 20)', chartLegend: 'Blue: Gas · Green: Fan%',
+        detPrev: 'Recent Detections', detFull: 'Detection History', telFull: 'Telemetry Logs',
+        tester: 'Live Vision Tester', testerSub: 'Drag & Drop or PC Webcam',
+        dropText: 'Drop a JPEG/PNG image here or choose a file below',
+        detectBtn: 'Detect Image', camStart: 'Start Webcam', camStop: 'Stop Webcam',
+        pause: 'Pause', resume: 'Resume', refresh: 'Refresh', csv: 'Export CSV', docs: 'API Docs',
+        soundOn: 'Sound: ON', soundOff: 'Sound: OFF', btnLang: 'AR',
+        aiTitle: 'AirGuard AI Assistant', aiBtn: 'Ask AI', aiPh: 'Ask AirGuard AI...',
+        aiWelcome: 'Hello! Ask me about AirGuard status, cigarette detections, battery, GPS, or troubleshooting.',
+        chips: [['Status', 'Status summary'], ['Cigarettes', 'Analyze cigarette detections'], ['Battery & GPS', 'Check battery and GPS'], ['Troubleshoot', 'Troubleshoot connection']],
+        telHead: ['Time', 'State', 'Mode', 'Gas', 'Fan', 'Bat', 'GPS'],
+        detHead: ['Time', 'Cigarette', 'Conf', 'ms']
+      },
+      ar: {
+        title: 'لوحة تحكم AirGuard', heroLabel: 'حالة التوتم الحالية',
+        tabs: ['نظرة عامة', 'الرؤية والكاميرا', 'السجلات والبيانات', 'المساعد الذكي'],
+        gas: 'مستشعر الغاز MQ-2', gasSub: 'العتبات: 1500 / 2600',
+        fan: 'سرعة المروحة', fanSub: 'فلتر HEPA + كربون 12V',
+        vision: 'الرؤية (YOLOv8)', bat: 'البطارية (18650)', gps: 'الموقع GPS',
+        chart: 'سجل الغاز والمروحة (آخر 20)', chartLegend: 'أزرق: الغاز · أخضر: المروحة%',
+        detPrev: 'أحدث الاكتشافات', detFull: 'سجل الاكتشافات', telFull: 'سجل القياسات',
+        tester: 'اختبار الكشف المباشر', testerSub: 'سحب وإفلات أو كاميرا الحاسوب',
+        dropText: 'أسقط صورة JPEG/PNG هنا أو اختر ملفاً من الأسفل',
+        detectBtn: 'فحص الصورة', camStart: 'تشغيل الكاميرا', camStop: 'إيقاف الكاميرا',
+        pause: 'إيقاف مؤقت', resume: 'استئناف', refresh: 'تحديث', csv: 'تصدير CSV', docs: 'توثيق API',
+        soundOn: 'الصوت: مفعّل', soundOff: 'الصوت: صامت', btnLang: 'EN',
+        aiTitle: 'مساعد AirGuard الذكي', aiBtn: 'إرسال', aiPh: 'اسأل مساعد AirGuard...',
+        aiWelcome: 'مرحباً! اسألني عن حالة التوتم، اكتشافات السجائر، البطارية، GPS، أو تشخيص الأعطال.',
+        chips: [['ملخص الحالة', 'ملخص الحالة'], ['تحليل السجائر', 'تحليل السجائر'], ['البطارية و GPS', 'فحص البطارية و GPS'], ['تشخيص الأعطال', 'تشخيص الأعطال']],
+        telHead: ['الوقت', 'الحالة', 'الوضع', 'الغاز', 'المروحة', 'البطارية', 'GPS'],
+        detHead: ['الوقت', 'سيجارة', 'الثقة', 'الزمن']
+      }
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      try { if (typeof el.showPopover === 'function') el.showPopover(); else el.style.display = 'flex'; } catch {}
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        if (el.matches(':focus-within')) return;
+        try { if (typeof el.hidePopover === 'function') el.hidePopover(); else el.style.display = 'none'; } catch {}
+      }, 3000);
+    }
+
+    function applyLang() {
+      const t = i18n[lang];
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('titleText').textContent = t.title;
+      document.getElementById('heroLabel').textContent = t.heroLabel;
+      ['tabOverviewBtn', 'tabVisionBtn', 'tabHistoryBtn', 'tabAiBtn'].forEach((id, i) => {
+        document.getElementById(id).textContent = t.tabs[i];
+      });
+      document.getElementById('lblGas').textContent = t.gas;
+      document.getElementById('gasSub').textContent = t.gasSub;
+      document.getElementById('lblFan').textContent = t.fan;
+      document.getElementById('fanSub').textContent = t.fanSub;
+      document.getElementById('lblVision').textContent = t.vision;
+      document.getElementById('lblBat').textContent = t.bat;
+      document.getElementById('lblGps').textContent = t.gps;
+      document.getElementById('lblChart').textContent = t.chart;
+      document.getElementById('chartLegend').textContent = t.chartLegend;
+      document.getElementById('lblDetPreview').textContent = t.detPrev;
+      document.getElementById('lblDetFull').textContent = t.detFull;
+      document.getElementById('lblTelFull').textContent = t.telFull;
+      document.getElementById('lblTester').textContent = t.tester;
+      document.getElementById('testerSub').textContent = t.testerSub;
+      document.getElementById('dropText').textContent = t.dropText;
+      document.getElementById('detectBtn').textContent = t.detectBtn;
+      document.getElementById('camBtn').textContent = camStream ? t.camStop : t.camStart;
+      document.getElementById('pauseBtn').textContent = paused ? t.resume : t.pause;
+      document.getElementById('refreshBtn').textContent = t.refresh;
+      document.getElementById('csvBtn').textContent = t.csv;
+      document.getElementById('docsBtn').textContent = t.docs;
+      document.getElementById('soundBtn').textContent = soundOn ? t.soundOn : t.soundOff;
+      document.getElementById('langBtn').textContent = t.btnLang;
+      document.getElementById('lblAi').textContent = t.aiTitle;
+      document.getElementById('aiSendBtn').textContent = t.aiBtn;
+      document.getElementById('aiInput').placeholder = t.aiPh;
+      document.getElementById('aiWelcome').textContent = t.aiWelcome;
+      document.getElementById('aiChips').innerHTML = t.chips.map(([lbl, q]) =>
+        `<button type="button" class="chip" onclick="askQuick('${q}')">${lbl}</button>`
+      ).join('');
+      document.getElementById('telHead').innerHTML = t.telHead.map(h => `<th>${h}</th>`).join('');
+      const dh = t.detHead.map(h => `<th>${h}</th>`).join('');
+      document.getElementById('detHead').innerHTML = dh;
+    }
+
+    function toggleLang() { lang = lang === 'en' ? 'ar' : 'en'; localStorage.setItem('airguard_lang', lang); applyLang(); }
+    function togglePause() { paused = !paused; document.getElementById('liveDot').className = paused ? 'dot paused' : 'dot'; applyLang(); }
+    function toggleSound() { soundOn = !soundOn; applyLang(); }
+
+    function beepAlert() {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = 'sine'; osc.frequency.value = 880;
+        osc.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.14);
+      } catch {}
+    }
+
+    const fmtTime = (iso) => iso ? iso.replace('T', ' ').slice(11, 19) : '-';
+
+    async function loadDevices() {
+      const res = await fetch('/api/v1/devices');
+      const devices = await res.json();
+      const prev = deviceSelect.value;
+      deviceSelect.innerHTML = '';
+      if (!devices.length) {
+        const opt = document.createElement('option');
+        opt.value = 'totem1'; opt.textContent = 'totem1';
+        deviceSelect.appendChild(opt);
+        return;
+      }
+      for (const d of devices) {
+        const opt = document.createElement('option');
+        opt.value = d.device_id;
+        opt.textContent = `${d.device_id} (${d.detection_count} det · ${d.telemetry_count} tel)`;
+        deviceSelect.appendChild(opt);
+      }
+      if (prev && [...deviceSelect.options].some(o => o.value === prev)) deviceSelect.value = prev;
+    }
+
+    function drawChart(tel) {
+      const svg = document.getElementById('telemetryChart');
+      const tip = document.getElementById('chartTip');
+      const pts = [...tel].slice(0, 20).reverse();
+      if (!pts.length) {
+        svg.innerHTML = '<text x="20" y="95" fill="#94a3b8" font-size="13">No telemetry points yet</text>';
+        return;
+      }
+      const W = 600, H = 185, padL = 36, padR = 12;
+      const toYGas = (v) => H - 14 - (Math.min(4095, Math.max(0, v || 0)) / 4095) * (H - 28);
+      const toYFan = (v) => H - 14 - (Math.min(100, Math.max(0, v || 0)) / 100) * (H - 28);
+      const step = pts.length > 1 ? (W - padL - padR) / (pts.length - 1) : 0;
+
+      const gasPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${(padL + i * step).toFixed(1)},${toYGas(p.gas_raw).toFixed(1)}`).join(' ');
+      const fanPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${(padL + i * step).toFixed(1)},${toYFan(p.fan_pwm).toFixed(1)}`).join(' ');
+      const y1500 = toYGas(1500).toFixed(1), y2600 = toYGas(2600).toFixed(1);
+      const dots = pts.map((p, i) => `<circle cx="${(padL + i * step).toFixed(1)}" cy="${toYGas(p.gas_raw).toFixed(1)}" r="3.5" fill="#38bdf8" data-i="${i}" style="cursor:pointer"/>`).join('');
+
+      svg.innerHTML = `
+        <text x="4" y="${y2600}" fill="#ef4444" font-size="10">2600</text>
+        <text x="4" y="${y1500}" fill="#f59e0b" font-size="10">1500</text>
+        <line x1="${padL}" y1="${y1500}" x2="${W-padR}" y2="${y1500}" stroke="#f59e0b" stroke-dasharray="4 4" stroke-opacity="0.45"/>
+        <line x1="${padL}" y1="${y2600}" x2="${W-padR}" y2="${y2600}" stroke="#ef4444" stroke-dasharray="4 4" stroke-opacity="0.45"/>
+        <path d="${gasPath}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+        <path d="${fanPath}" fill="none" stroke="#22c55e" stroke-width="2"/>
+        ${dots}
+      `;
+      svg.querySelectorAll('circle').forEach(c => {
+        c.onmouseenter = () => {
+          const p = pts[+c.dataset.i];
+          tip.style.display = 'block';
+          tip.textContent = `${fmtTime(p.ts)} · Gas: ${p.gas_raw ?? '-'} · Fan: ${p.fan_pwm ?? '-'}%`;
+        };
+        c.onmouseleave = () => { tip.style.display = 'none'; };
+      });
+    }
+
+    async function refresh() {
+      await loadDevices();
+      const id = deviceSelect.value || 'totem1';
+      const [telRes, detRes] = await Promise.all([
+        fetch(`/api/v1/devices/${encodeURIComponent(id)}/telemetry?limit=20`),
+        fetch(`/api/v1/devices/${encodeURIComponent(id)}/detections?limit=20`)
+      ]);
+      const tel = telRes.ok ? await telRes.json() : [];
+      const det = detRes.ok ? await detRes.json() : [];
+      const t0 = tel[0], d0 = det[0];
+
+      const st = t0?.state || (d0?.cigarette ? 'alerte' : 'unknown');
+      const validSt = ['veille', 'filtration', 'alerte'].includes(st) ? st : 'unknown';
+      document.getElementById('heroBanner').className = `hero ${validSt}`;
+      const badge = document.getElementById('stateBadge');
+      badge.textContent = st; badge.className = `state-badge ${validSt}`;
+      document.getElementById('modeBadge').textContent = `mode: ${t0?.mode || '-'}`;
+      document.getElementById('heroHint').textContent =
+        validSt === 'alerte' ? (lang === 'ar' ? 'تنبيه نشط: المروحة 100% والمصباح الأحمر' : 'Alert active: fan at 100%, red LED active') :
+        validSt === 'filtration' ? (lang === 'ar' ? 'تنقية نشطة: المروحة 60% والمصباح البرتقالي' : 'Filtration active: fan at 60%, orange LED active') :
+        validSt === 'veille' ? (lang === 'ar' ? 'الهواء نقي: وضع الخمول، المصباح الأخضر' : 'Air normal: idle state, green LED active') :
+        (lang === 'ar' ? 'في انتظار البيانات...' : 'Waiting for data...');
+
+      if (validSt === 'alerte' && t0?.ts && t0.ts !== lastAlertTs) { lastAlertTs = t0.ts; beepAlert(); }
+
+      const gas = t0?.gas_raw;
+      document.getElementById('gasVal').textContent = gas ?? '-';
+      const gasBar = document.getElementById('gasBar');
+      gasBar.style.width = gas != null ? `${Math.min(100, (gas / 4095) * 100).toFixed(0)}%` : '0%';
+      gasBar.style.background = gas >= 2600 ? 'var(--red)' : gas >= 1500 ? 'var(--orange)' : 'var(--blue)';
+      const doTag = document.getElementById('doTag');
+      doTag.textContent = t0?.mq2_do ? 'DO ALERT' : 'DO OK';
+      doTag.className = `tag ${t0?.mq2_do ? 'yes' : 'no'}`;
+
+      const fan = t0?.fan_pwm;
+      document.getElementById('fanVal').textContent = fan != null ? `${fan}%` : '-';
+      document.getElementById('fanBar').style.width = fan != null ? `${fan}%` : '0%';
+      document.getElementById('fanBar').style.background = 'var(--green)';
+
+      const cig = d0 ? d0.cigarette : t0?.cigarette;
+      const conf = d0 ? d0.confidence : t0?.cigarette_confidence;
+      document.getElementById('cigVal').textContent = cig == null ? '-' : (cig ? 'DETECTED' : 'CLEAR');
+      document.getElementById('cigVal').style.color = cig ? 'var(--red)' : 'var(--text)';
+      document.getElementById('confSub').textContent = `Confidence: ${conf != null ? (conf * 100).toFixed(1) + '%' : '-'}`;
+      document.getElementById('msTag').textContent = d0 ? `${d0.inference_ms.toFixed(0)} ms` : '- ms';
+
+      const bp = t0?.battery_pct, bv = t0?.battery_v;
+      document.getElementById('batVal').textContent = bp != null ? `${bp}%` : '-';
+      document.getElementById('batV').textContent = bv != null ? `${bv.toFixed(2)} V` : '- V';
+      const batBar = document.getElementById('batBar');
+      batBar.style.width = bp != null ? `${bp}%` : '0%';
+      batBar.style.background = bp < 20 ? 'var(--red)' : 'var(--green)';
+
+      if (t0?.gps_valid && t0?.lat != null) {
+        document.getElementById('gpsVal').textContent = `${t0.lat.toFixed(5)}, ${t0.lon.toFixed(5)}`;
+        document.getElementById('gpsLink').innerHTML = `<a href="https://maps.google.com/?q=${t0.lat},${t0.lon}" target="_blank" style="color:var(--blue)">${lang === 'ar' ? 'فتح في الخرائط' : 'Open in Maps'}</a>`;
+      } else {
+        document.getElementById('gpsVal').textContent = lang === 'ar' ? 'لا توجد إشارة' : 'No fix';
+        document.getElementById('gpsLink').textContent = lang === 'ar' ? 'في انتظار الأقمار الصناعية' : 'Waiting for satellites';
+      }
+
+      drawChart(tel);
+
+      const detRows = (arr) => arr.map(d =>
+        `<tr><td>${fmtTime(d.ts)}</td><td><span class="tag ${d.cigarette ? 'yes' : 'no'}">${d.cigarette ? 'YES' : 'NO'}</span></td><td>${d.confidence.toFixed(2)}</td><td>${d.inference_ms.toFixed(0)}</td></tr>`
+      ).join('') || '<tr><td colspan="4" class="muted">No detections yet</td></tr>';
+      document.getElementById('detBodyOverview').innerHTML = det.slice(0, 4).map(d =>
+        `<div class="det-row"><span>${fmtTime(d.ts)}</span><span class="tag ${d.cigarette ? 'yes' : 'no'}">${d.cigarette ? 'YES' : 'NO'}</span><span>${d.confidence.toFixed(2)}</span><span class="muted">${d.inference_ms.toFixed(0)} ms</span></div>`
+      ).join('') || '<div class="muted">No detections yet</div>';
+      document.getElementById('detBody').innerHTML = detRows(det);
+
+      document.getElementById('telBody').innerHTML = tel.map(t =>
+        `<tr><td>${fmtTime(t.ts)}</td><td>${t.state || '-'}</td><td>${t.mode || '-'}</td><td>${t.gas_raw ?? '-'}</td><td>${t.fan_pwm != null ? t.fan_pwm + '%' : '-'}</td><td>${t.battery_pct != null ? t.battery_pct + '%' : '-'}</td><td>${(t.gps_valid && t.lat != null) ? `${t.lat.toFixed(4)},${t.lon.toFixed(4)}` : '-'}</td></tr>`
+      ).join('') || '<tr><td colspan="7" class="muted">No telemetry yet</td></tr>';
+
+      document.getElementById('lastSync').textContent = `${lang === 'ar' ? 'آخر تحديث' : 'Updated'} ${new Date().toLocaleTimeString()}`;
+    }
+
+    function exportCsv() {
+      const id = deviceSelect.value || 'totem1';
+      window.location.href = `/api/v1/devices/${encodeURIComponent(id)}/telemetry.csv`;
+      showToast(lang === 'ar' ? 'جارٍ تنزيل ملف CSV...' : 'Downloading CSV...');
+    }
+
+    async function sendBlobForDetection(blob, drawSource) {
+      const apiKey = apiKeyInput.value.trim();
+      const status = document.getElementById('testStatus');
+      if (!apiKey) { status.textContent = 'Please enter X-API-Key first.'; showToast('X-API-Key required'); return; }
+      const res = await fetch('/api/v1/vision/detect', {
+        method: 'POST',
+        headers: { 'X-API-Key': apiKey, 'X-Device-Id': deviceSelect.value || 'totem1', 'Content-Type': 'image/jpeg' },
+        body: blob
+      });
+      const data = await res.json();
+      if (!res.ok) { status.textContent = `Error ${res.status}: ${data.detail || 'failed'}`; return; }
+      status.textContent = `cigarette=${data.cigarette} | confidence=${(data.confidence*100).toFixed(1)}% | ${data.inference_ms.toFixed(0)} ms`;
+
+      const c = document.getElementById('previewCanvas');
+      const ctx = c.getContext('2d');
+      const w = drawSource.videoWidth || drawSource.width, h = drawSource.videoHeight || drawSource.height;
+      c.width = w; c.height = h;
+      ctx.drawImage(drawSource, 0, 0, w, h);
+      ctx.lineWidth = 3; ctx.font = 'bold 16px sans-serif';
+      for (const b of data.boxes || []) {
+        ctx.strokeStyle = data.cigarette ? '#ef4444' : '#f59e0b';
+        ctx.strokeRect(b.x1 * w, b.y1 * h, (b.x2 - b.x1) * w, (b.y2 - b.y1) * h);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.fillText(`cig ${b.confidence.toFixed(2)}`, b.x1 * w, Math.max(18, b.y1 * h - 6));
+      }
+      refresh();
+    }
+
+    function runFile(file) {
+      const img = new Image();
+      img.onload = () => sendBlobForDetection(file, img);
+      img.src = URL.createObjectURL(file);
+    }
+
+    function testImage() {
+      const file = document.getElementById('fileInput').files[0];
+      if (!file) { document.getElementById('testStatus').textContent = 'Select an image file first.'; return; }
+      runFile(file);
+    }
+
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault(); dz.classList.remove('drag');
+      const f = e.dataTransfer.files[0];
+      if (f) runFile(f);
+    });
+
+    async function toggleWebcam() {
+      const btn = document.getElementById('camBtn'), video = document.getElementById('webcamVideo');
+      if (camStream) {
+        clearInterval(camTimer); camStream.getTracks().forEach(t => t.stop()); camStream = null;
+        btn.className = 'secondary'; applyLang(); return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = camStream; btn.className = 'danger'; applyLang();
+        const off = document.createElement('canvas');
+        camTimer = setInterval(() => {
+          if (!video.videoWidth) return;
+          off.width = video.videoWidth; off.height = video.videoHeight;
+          off.getContext('2d').drawImage(video, 0, 0);
+          off.toBlob((blob) => { if (blob) sendBlobForDetection(blob, video); }, 'image/jpeg', 0.85);
+        }, 1500);
+      } catch (e) { document.getElementById('testStatus').textContent = `Webcam error: ${e.message}`; }
+    }
+
+    function appendAiMsg(text, cls) {
+      const log = document.getElementById('aiLog');
+      const div = document.createElement('div');
+      div.className = `ai-msg ${cls}`; div.textContent = text;
+      log.appendChild(div); log.scrollTop = log.scrollHeight;
+    }
+
+    function askQuick(text) { document.getElementById('aiInput').value = text; sendAi(); }
+
+    async function sendAi() {
+      const inp = document.getElementById('aiInput'), msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = ''; appendAiMsg(msg, 'user');
+      const id = deviceSelect.value || 'totem1';
+      try {
+        const res = await fetch(`/api/v1/devices/${encodeURIComponent(id)}/assistant`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg, lang })
+        });
+        const data = await res.json();
+        document.getElementById('aiSource').textContent = `source: ${data.source || 'local'}`;
+        appendAiMsg(data.reply || 'No response', 'bot');
+      } catch (e) { appendAiMsg(`Error: ${e.message}`, 'bot'); }
+    }
+
+    const aiCardSection = document.querySelector('#panel-3 > section');
+    document.getElementById('overviewAiMount').replaceWith(aiCardSection.cloneNode(true));
+    // Re-bind live AI card inside Overview by moving the single authoritative AI card into Overview and syncing tab 3
+    document.querySelector('#panel-0 > section:last-child').remove();
+    const overviewAi = document.createElement('section');
+    overviewAi.className = 'card';
+    overviewAi.id = 'overviewAiCard';
+    document.getElementById('panel-0').appendChild(overviewAi);
+    overviewAi.append(...[...aiCardSection.children]);
+    aiCardSection.remove();
+    document.getElementById('panel-3').appendChild(overviewAi.cloneNode(false));
+    const origSelectTab = selectTab;
+    selectTab = function(idx) {
+      origSelectTab(idx);
+      const target = idx === 3 ? document.getElementById('panel-3') : document.getElementById('panel-0');
+      if (!target.contains(overviewAi)) target.appendChild(overviewAi);
+    };
+
+    function renderFanMode(mode) {
+      const m = mode || 'auto';
+      const tag = document.getElementById('fanModeTag');
+      if (tag) {
+        tag.textContent = m === 'on' ? (lang === 'ar' ? 'يدوي: تشغيل' : 'MANUAL ON')
+                        : m === 'off' ? (lang === 'ar' ? 'يدوي: إيقاف' : 'MANUAL OFF')
+                        : (lang === 'ar' ? 'تلقائي' : 'AUTO');
+        tag.className = m === 'on' ? 'tag yes' : m === 'off' ? 'tag warn' : 'tag no';
+      }
+      const bAuto = document.getElementById('fanBtnAuto');
+      const bOn = document.getElementById('fanBtnOn');
+      const bOff = document.getElementById('fanBtnOff');
+      if (bAuto && bOn && bOff) {
+        bAuto.className = m === 'auto' ? 'primary' : 'secondary';
+        bOn.className   = m === 'on'   ? 'primary' : 'secondary';
+        bOff.className  = m === 'off'  ? 'danger'  : 'secondary';
+        bAuto.textContent = lang === 'ar' ? 'تلقائي' : 'Auto';
+        bOn.textContent   = lang === 'ar' ? 'تشغيل' : 'ON';
+        bOff.textContent  = lang === 'ar' ? 'إيقاف' : 'OFF';
+      }
+    }
+
+    async function setFanMode(mode) {
+      const id = deviceSelect.value || 'totem1';
+      try {
+        const res = await fetch(`/api/v1/devices/${encodeURIComponent(id)}/fan-command`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          renderFanMode(data.mode);
+          showToast(lang === 'ar' ? `تم ضبط المروحة: ${data.mode}` : `Fan mode: ${data.mode}`);
+        }
+      } catch (e) {
+        showToast('Failed to set fan mode');
+      }
+    }
+
+    async function refreshFanMode() {
+      const id = deviceSelect.value || 'totem1';
+      try {
+        const res = await fetch(`/api/v1/devices/${encodeURIComponent(id)}/fan-command`);
+        if (res.ok) {
+          const data = await res.json();
+          renderFanMode(data.mode);
+        }
+      } catch (_) {}
+    }
+
+    async function refreshEspCam() {
+      const id = deviceSelect.value || 'totem1';
+      const badge = document.getElementById('espCamBadge');
+      const status = document.getElementById('espCamStatus');
+      const canvas = document.getElementById('espCamCanvas');
+      if (!canvas) return;
+      try {
+        const ts = Date.now();
+        const vRes = await fetch(`/api/v1/devices/${encodeURIComponent(id)}/live-vision?t=${ts}`);
+        if (!vRes.ok) {
+          badge.className = 'badge warn';
+          badge.textContent = lang === 'ar' ? 'بانتظار ESP32-CAM...' : 'Waiting ESP32-CAM...';
+          status.textContent = lang === 'ar' ? 'لم تصل صورة حية من ESP32-CAM بعد.' : 'No live frame received from ESP32-CAM yet.';
+          return;
+        }
+        const det = await vRes.json();
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth || 640, h = img.naturalHeight || 480;
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          ctx.lineWidth = 3;
+          ctx.font = 'bold 16px sans-serif';
+          const boxes = det.boxes || [];
+          for (const b of boxes) {
+            ctx.strokeStyle = det.cigarette ? '#ef4444' : '#f59e0b';
+            ctx.strokeRect(b.x1 * w, b.y1 * h, (b.x2 - b.x1) * w, (b.y2 - b.y1) * h);
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.fillText(`cig ${(b.confidence * 100).toFixed(0)}%`, b.x1 * w, Math.max(20, b.y1 * h - 6));
+          }
+
+          // AI Live HUD overlay
+          const hudText = det.cigarette
+            ? `AI ACTIVE · CIGARETTE DETECTED (${(det.confidence * 100).toFixed(1)}%) · ${det.inference_ms.toFixed(0)} ms`
+            : `AI ACTIVE · YOLOv8 SCANNING · CLEAR · ${det.inference_ms.toFixed(0)} ms`;
+          ctx.fillStyle = det.cigarette ? 'rgba(220, 38, 38, 0.85)' : 'rgba(15, 23, 42, 0.78)';
+          ctx.fillRect(10, 10, Math.min(w - 20, ctx.measureText(hudText).width + 24), 30);
+          ctx.fillStyle = det.cigarette ? '#ffffff' : '#34d399';
+          ctx.fillText(hudText, 22, 30);
+        };
+        img.src = `/api/v1/devices/${encodeURIComponent(id)}/live-frame?t=${ts}`;
+
+        const boxesCount = (det.boxes || []).length;
+        if (det.cigarette) {
+          badge.className = 'badge danger';
+          badge.textContent = lang === 'ar'
+            ? `AI: سيجارة (${(det.confidence * 100).toFixed(0)}%)`
+            : `AI: CIGARETTE (${(det.confidence * 100).toFixed(0)}%)`;
+        } else {
+          badge.className = 'badge ok';
+          badge.textContent = lang === 'ar'
+            ? `AI يعمل · ${det.inference_ms.toFixed(0)} ms`
+            : `AI Active · ${det.inference_ms.toFixed(0)} ms`;
+        }
+        status.textContent = lang === 'ar'
+          ? `النموذج: ${det.model} | الحالة: ${det.cigarette ? 'تم رصد سيجارة' : 'سليم (لا توجد سيجارة)'} | الثقة: ${(det.confidence * 100).toFixed(1)}% | الزمن: ${det.inference_ms.toFixed(0)} ms | المربعات: ${boxesCount} | الدقة: ${(det.image_size || []).join('×')}`
+          : `Model: ${det.model} | Result: ${det.cigarette ? 'CIGARETTE DETECTED' : 'CLEAR'} | Conf: ${(det.confidence * 100).toFixed(1)}% | Inference: ${det.inference_ms.toFixed(0)} ms | Boxes: ${boxesCount} | Size: ${(det.image_size || []).join('×')}`;
+      } catch (e) {
+        badge.className = 'badge warn';
+        badge.textContent = 'AI: Offline';
+      }
+    }
+
+    applyLang();
+    deviceSelect.addEventListener('change', () => { refresh(); refreshEspCam(); refreshFanMode(); });
+    refresh();
+    refreshEspCam();
+    refreshFanMode();
+    setInterval(() => { if (!paused) { refresh(); refreshFanMode(); } }, 2500);
+    setInterval(() => { if (!paused) refreshEspCam(); }, 1500);
+  </script>
+</body>
+</html>

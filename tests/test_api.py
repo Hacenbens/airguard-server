@@ -63,3 +63,24 @@ def test_telemetry_validation(client):
 def test_devices_list(client):
     devs = client.get("/api/v1/devices").json()
     assert devs[0]["device_id"] == "totem1" and devs[0]["telemetry_count"] >= 1
+
+
+def test_dashboard_and_csv_export(client):
+    dash = client.get("/dashboard")
+    assert dash.status_code == 200
+    assert "AirGuard Totem Dashboard" in dash.text
+
+    r = client.post("/api/v1/devices/totem1/telemetry", headers=H, json={"gas_raw": 1900, "state": "filtration"})
+    assert r.status_code == 201
+    csv_res = client.get("/api/v1/devices/totem1/telemetry.csv")
+    assert csv_res.status_code == 200
+    assert "text/csv" in csv_res.headers["content-type"]
+    assert "gas_raw" in csv_res.text and "filtration" in csv_res.text
+
+
+def test_ai_assistant(client):
+    res = client.post("/api/v1/devices/totem1/assistant", json={"message": "ملخص الحالة", "lang": "ar"})
+    assert res.status_code == 200
+    body = res.json()
+    assert "totem1" in body["reply"]
+    assert body["source"] in ("local", "gemini")

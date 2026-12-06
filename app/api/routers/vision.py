@@ -5,6 +5,7 @@ import structlog
 from fastapi import APIRouter, Header, Request
 
 from ..deps import Detect, DeviceAuth
+from ..live_cache import update_live
 from ..schemas import DEVICE_ID, DetectionOut
 
 router = APIRouter(prefix="/vision", tags=["vision"], dependencies=[DeviceAuth])
@@ -21,7 +22,10 @@ log = structlog.get_logger()
 )
 async def detect(request: Request, use_case: Detect,
                  x_device_id: Annotated[str, Header(pattern=DEVICE_ID)] = "esp32cam"):
-    result = await asyncio.to_thread(use_case.execute, x_device_id, await request.body())
+    raw_bytes = await request.body()
+    result = await asyncio.to_thread(use_case.execute, x_device_id, raw_bytes)
+    out = DetectionOut.of(result)
+    update_live(x_device_id, raw_bytes, out)
     log.info("vision.detect", device_id=x_device_id, cigarette=result.cigarette,
              confidence=result.confidence, inference_ms=result.inference_ms)
-    return DetectionOut.of(result)
+    return out
