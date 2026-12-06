@@ -49,6 +49,8 @@ class TelemetryIn(BaseModel):
 
     ts: datetime | None = Field(None, description="device time; server time used if absent")
     gas_raw: int | None = Field(None, ge=0, le=4095, description="MQ sensor ADC value")
+    gas_min: int | None = Field(None, ge=0, le=4095, description="5s baseline V_min ADC value")
+    gas_pct: int | None = Field(None, ge=0, le=100, description="gas ratio %, relative to V_min")
     fan_pwm: int | None = Field(None, ge=0, le=100, description="fan duty cycle, %")
     fan_rpm: int | None = Field(None, ge=0, le=20000)
     cigarette: bool | None = None

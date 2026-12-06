@@ -24,8 +24,8 @@
 #define MQ2_AO_PIN         34
 #define MQ2_DO_PIN         33
 #define USE_MQ2_DO         true
-#define GAS_FILTRATION_THRESHOLD  1500
-#define GAS_ALERT_THRESHOLD       2600
+#define GAS_FILTRATION_THRESHOLD  800
+#define GAS_ALERT_THRESHOLD       1100
 
 // --- Wi-Fi Network ('hoho') + Backup SoftAP ---
 #define STA_SSID           "hoho"

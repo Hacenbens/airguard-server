@@ -592,7 +592,7 @@
       document.getElementById('gasVal').textContent = gas ?? '-';
       const gasBar = document.getElementById('gasBar');
       gasBar.style.width = gas != null ? `${Math.min(100, (gas / 4095) * 100).toFixed(0)}%` : '0%';
-      gasBar.style.background = gas >= 2600 ? 'var(--red)' : gas >= 1500 ? 'var(--orange)' : 'var(--blue)';
+      gasBar.style.background = gas >= 1100 ? 'var(--red)' : gas >= 800 ? 'var(--orange)' : 'var(--blue)';
       const doTag = document.getElementById('doTag');
       doTag.textContent = t0?.mq2_do ? 'DO ALERT' : 'DO OK';
       doTag.className = `tag ${t0?.mq2_do ? 'yes' : 'no'}`;

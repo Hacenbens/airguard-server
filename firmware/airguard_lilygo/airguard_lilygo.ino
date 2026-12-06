@@ -340,7 +340,7 @@ void loop() {
     bool mq2DigitalAlert = USE_MQ2_DO && (digitalRead(MQ2_DO_PIN) == LOW);
     float batV = readBatteryVoltage();
     int batPct = batteryPercent(batV);
-    bool lowBat = (batV > 1.0f && batV < BAT_CRITICAL_V);
+    bool lowBat = (batV > 2.50f && batV < BAT_CRITICAL_V);
 
     TotemState nextState = STATE_VEILLE;
     if (!lowBat) {
