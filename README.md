@@ -172,10 +172,17 @@ All device endpoints require the header `X-API-Key: <DEVICE_API_KEY>`. Base path
 | Method | Path | Auth | Used by | Description |
 |---|---|---|---|---|
 | `GET` | `/health` | — | monitoring | `{"status": "ok", "model": "..."}` |
-| `POST` | `/api/v1/vision/detect` | key | ESP32-CAM | body = raw JPEG; returns the detection |
-| `POST` | `/api/v1/devices/{id}/telemetry` | key | LilyGO | stores one sensor sample |
+| `GET` | `/` | — | browser | Interactive AirGuard Dashboard (telemetry, live ESP32-CAM AI feed, manual fan control, AI assistant) |
+| `POST` | `/api/v1/vision/detect` | key | ESP32-CAM | body = raw JPEG; returns the detection and updates live feed cache |
+| `POST` | `/api/v1/devices/{id}/telemetry` | key | LilyGO | stores one sensor sample; returns `id`, `ts`, and current `fan_override` |
 | `GET` | `/api/v1/devices/{id}/telemetry` | — | dashboard / report | history, newest first (`?limit=&since=`) |
+| `GET` | `/api/v1/devices/{id}/telemetry.csv` | — | report | export telemetry history as CSV |
 | `GET` | `/api/v1/devices/{id}/detections` | — | dashboard / report | vision history (`?limit=&since=`) |
+| `GET` | `/api/v1/devices/{id}/live-frame` | — | dashboard | latest raw JPEG frame received from ESP32-CAM |
+| `GET` | `/api/v1/devices/{id}/live-vision` | — | dashboard | latest YOLOv8 detection JSON for the live ESP32-CAM feed |
+| `GET` | `/api/v1/devices/{id}/fan-command` | — | LilyGO / dashboard | current fan override mode (`auto` · `on` · `off`) |
+| `POST` | `/api/v1/devices/{id}/fan-command` | — | dashboard | set manual fan override (`{"mode": "auto"|"on"|"off"}`) |
+| `POST` | `/api/v1/devices/{id}/assistant` | — | dashboard | ask the AirGuard AI Assistant about device telemetry & vision |
 | `GET` | `/api/v1/devices` | — | dashboard | devices seen, last activity |
 
 ### `POST /api/v1/vision/detect`
@@ -213,7 +220,7 @@ Headers: `X-API-Key`, `X-Device-Id` (default `esp32cam`), `Content-Type: image/j
 ```
 
 All fields are optional and validated (`gas_raw` 0–4095, `fan_pwm` 0–100 %, `state` ∈ `veille|filtration|alerte`, `mode` ∈ `sensors|sensors_vision`).
-**Unknown fields are accepted and stored** — a new sensor needs no server change. Without `ts`, the server time is used. Returns `201 {"id": 1, "ts": "..."}`.
+**Unknown fields are accepted and stored** — a new sensor needs no server change. Without `ts`, the server time is used. Returns `201 {"id": 1, "ts": "...", "fan_override": "auto"}`.
 
 ## 5. Code architecture
 
@@ -272,7 +279,8 @@ flowchart TB
 │   │   ├── ports.py                DetectorEngine, *Repository, FrameStore, Clock
 │   │   └── errors.py               InvalidImage, ImageTooLarge
 │   ├── application/
-│   │   └── use_cases.py            DetectCigarette, RecordTelemetry, QueryHistory
+│   │   ├── use_cases.py            DetectCigarette, RecordTelemetry, QueryHistory
+│   │   └── assistant.py            AI assistant Q&A over telemetry & vision history
 │   ├── infrastructure/
 │   │   ├── config.py               Settings (env vars / .env)
 │   │   ├── yolo_detector.py        YOLOv8 implementation of DetectorEngine
@@ -280,11 +288,17 @@ flowchart TB
 │   │   ├── frame_store.py          saves camera frames for future training
 │   │   └── logging.py              structlog (console in dev, JSON in production)
 │   └── api/
+│       ├── dashboard.html          web UI (live ESP32-CAM AI feed, telemetry, manual fan, AI chat)
+│       ├── live_cache.py           in-memory cache for latest camera frame & fan override
 │       ├── routers/                system.py · vision.py · devices.py
 │       ├── schemas.py              Pydantic contracts + domain → JSON mapping
 │       ├── deps.py                 use-case injection + API-key check
 │       ├── errors.py               domain errors → HTTP status codes
 │       └── middleware.py           request_id on every log line
+├── firmware/
+│   ├── airguard_cam/               ESP32-CAM firmware (captures JPEG, posts to server & LilyGO)
+│   └── airguard_lilygo/            LilyGO T-SIM A7670E firmware (MQ-2, Relay fan GPIO 32, 4G/Wi-Fi)
+├── tools/simulate_totem.py         end-to-end device simulator
 ├── models/airguard_yolov8n_ep25.pt trained weights (6.6 MB)
 ├── tests/
 │   ├── test_use_cases.py           unit tests with fakes
@@ -355,10 +369,10 @@ All settings come from environment variables or `.env` (see `.env.example`).
 
 ## 8. Device side (ESP32-CAM / LilyGO)
 
-Firmware is in the main project (`firmware/airguard_cam/`). What the server team needs to know:
+Firmware lives in `firmware/airguard_cam/` and `firmware/airguard_lilygo/`. What the server team needs to know:
 
-- The camera sends one **1024×768 JPEG every 1.5 s** with headers `X-API-Key` and `X-Device-Id: totem1`.
-- It forwards each answer to the LilyGO over UART (115200 baud, ESP32-CAM GPIO 13 → LilyGO GPIO 22):
+- **ESP32-CAM (`firmware/airguard_cam/`):** sends one **1024×768 JPEG every 1.5 s** with headers `X-API-Key` and `X-Device-Id: totem1` to `/api/v1/vision/detect`.
+- It forwards each answer to the LilyGO over **Wi-Fi mDNS** (`http://airguard-lilygo.local:8080/vis`) and **UART** (115200 baud, ESP32-CAM GPIO 13 → LilyGO GPIO 22):
 
 | Line | Meaning |
 |---|---|
@@ -366,6 +380,11 @@ Firmware is in the main project (`firmware/airguard_cam/`). What the server team
 | `VIS,OK,0,0.00` | no cigarette |
 | `VIS,NOSRV,0,0.00` | server unreachable or error → LilyGO switches to sensors-only |
 | `VIS,NOWIFI,0,0.00` | camera not connected to Wi-Fi |
+
+- **LilyGO T-SIM A7670E (`firmware/airguard_lilygo/`):**
+  - Reads the **MQ-2** gas sensor (`GPIO 34` analog, `GPIO 33` digital) and posts telemetry every 5 s.
+  - Controls the 12V fan via a **Relay on `GPIO 32`** (`FAN_USE_RELAY = true`, `FAN_RELAY_ACTIVE_LOW = true` in `config.h`).
+  - Polls `GET /api/v1/devices/{id}/fan-command` every 2 s (and reads `fan_override` from `POST /telemetry`) so the dashboard can manually force the fan **`on`**, **`off`**, or **`auto`**.
 
 So **if the server is down the totem keeps working**, only without vision.
 
@@ -418,6 +437,6 @@ git push -u origin feat/my-feature   # then open a pull request
 - [ ] Finish training (60 epochs) and replace the model
 - [ ] Evaluate on our own ESP32-CAM photos (0.5 / 1 / 2 / 3 m, day / night)
 - [ ] LilyGO firmware: telemetry over 4G → needs a public URL (Cloudflare Tunnel or cloud host)
-- [ ] CSV export for the *sensors only* vs *sensors + vision* evaluation
-- [ ] Dashboard
+- [x] CSV export for the *sensors only* vs *sensors + vision* evaluation
+- [x] Dashboard (live ESP32-CAM YOLOv8 AI feed, telemetry charts, manual relay fan control, AI assistant)
 - [ ] Edge Impulse FOMO model on the ESP32-CAM as an offline fallback
